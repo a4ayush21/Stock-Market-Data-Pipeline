@@ -16,6 +16,7 @@ wheels/
 
 # Airflow runtime artifacts
 src/airflow/logs/
+src/airflow/config/
 src/airflow/plugins/__pycache__/
 
 # dbt vendored packages and logs
