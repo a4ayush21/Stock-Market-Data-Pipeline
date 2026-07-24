@@ -1,0 +1,25 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Secrets
+.env
+*.env
+!*.env.example
+
+# Airflow runtime artifacts
+src/airflow/logs/
+src/airflow/plugins/__pycache__/
+
+# dbt vendored packages and logs
+src/dbt_stocks/dbt_packages/
+logs/
+src/logs/
+src/dbt_stocks/logs/

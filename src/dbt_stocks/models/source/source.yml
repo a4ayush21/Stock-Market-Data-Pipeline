@@ -1,0 +1,11 @@
+version: 2
+
+sources:
+  - name: bronze
+    description: "This is the source for stock market data."
+    schema: "bronze"
+    tables:
+      - name: STOCK_QUOTES_RAW
+        description: "This table contains historical stock prices."
+      - name: SYMBOL_PROFILE_RAW
+        description: "This table contains stock company profiles."

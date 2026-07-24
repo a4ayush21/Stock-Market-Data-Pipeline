@@ -1,0 +1,123 @@
+version: 2
+
+models:
+  - name: stocks_quotes
+    description: Cleaned, typed stock quotes with a stable surrogate key.
+    columns:
+
+      - name: quote_sk
+        description: Deterministic surrogate key, hashed from symbol + fetched_at.
+        tests:
+          - unique
+          - not_null
+
+      - name: symbol
+        description: Stock ticker symbol.
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['AAPL', 'MSFT', 'GOOGL', 'AMZN', 'TSLA']
+              config:
+                severity: warn   # warn, not error — this list will grow as users add symbols
+
+      - name: current_price
+        description: Latest traded price at fetch time.
+        tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              min_value: 0
+              inclusive: false   # price must be strictly > 0, never zero/negative
+
+      - name: day_high
+        tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              min_value: 0
+              inclusive: false
+
+      - name: day_low
+        tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              min_value: 0
+              inclusive: false
+
+      - name: day_open
+        tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              min_value: 0
+              inclusive: false
+
+      - name: previous_close
+        tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              min_value: 0
+              inclusive: false
+
+      - name: quote_timestamp
+        description: Exchange-reported timestamp for this quote.
+        tests:
+          - not_null
+
+      - name: fetched_at
+        description: When our producer actually pulled this quote from Finnhub.
+        tests:
+          - not_null
+
+    tests:
+      # Row-level logical consistency checks — span multiple columns
+      - dbt_utils.expression_is_true:
+          expression: "day_low <= day_high"
+      - dbt_utils.expression_is_true:
+          expression: "day_low <= current_price and current_price <= day_high"
+      - dbt_utils.expression_is_true:
+          expression: "fetched_at >= quote_timestamp"
+          config:
+            severity: warn   # allow small clock skew between exchange and fetch time
+      - extreme_pct_swing:     # custom generic test — macros/test_extreme_pct_swing.sql
+          column_name: current_price
+          compare_to: previous_close
+          max_pct: 0.5
+  - name: stocks_profiles
+    description: Latest flattened company profile per symbol, feeds the SCD2 snapshot.
+    columns:
+
+      - name: symbol
+        tests:
+          - not_null
+          - unique   # QUALIFY in this model guarantees one row per symbol
+
+      - name: company_name
+        tests:
+          - not_null
+
+      - name: industry
+        tests:
+          - not_null
+
+      - name: exchange
+        tests:
+          - not_null
+
+      - name: market_cap
+        tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              min_value: 0
+              inclusive: false
+
+      - name: market_cap_tier
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['mega_cap', 'large_cap', 'mid_cap']
+
+      - name: fetched_at
+        tests:
+          - not_null
+
+# Note: assert_no_duplicate_quotes_per_cycle stays a singular test in tests/ —
+# it's not applied here since singular tests aren't referenced in schema.yml,
+# they run automatically as standalone .sql files whenever `dbt test` runs.

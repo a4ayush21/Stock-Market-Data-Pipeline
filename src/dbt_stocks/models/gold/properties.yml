@@ -1,0 +1,102 @@
+version: 2
+
+models:
+  - name: mart_latest_quotes
+    description: Current price snapshot per symbol, enriched with dimension attributes.
+    columns:
+      - name: symbol
+        tests:
+          - not_null
+          - unique   # one row per symbol — the "right now" view
+      - name: current_price
+        tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              min_value: 0
+              inclusive: false
+      - name: as_of
+        tests:
+          - not_null
+    tests:
+      - dbt_utils.expression_is_true:
+          expression: "day_low <= day_high"
+
+  - name: mart_hourly_ohlc
+    description: Hourly open/high/low/close rollup per symbol.
+    columns:
+      - name: symbol
+        tests:
+          - not_null
+      - name: trade_hour
+        tests:
+          - not_null
+      - name: hour_high
+        tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              min_value: 0
+              inclusive: false
+      - name: hour_low
+        tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              min_value: 0
+              inclusive: false
+      - name: quotes_captured
+        tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              min_value: 0
+              inclusive: false   # every hourly bucket must be backed by at least one real quote
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: ['symbol', 'trade_hour']
+      - dbt_utils.expression_is_true:
+          expression: "hour_low <= hour_high"
+      - dbt_utils.expression_is_true:
+          expression: "hour_low <= hour_open and hour_open <= hour_high"
+      - dbt_utils.expression_is_true:
+          expression: "hour_low <= hour_close and hour_close <= hour_high"
+
+  - name: mart_top_movers
+    description: Symbols ranked by hourly price movement.
+    columns:
+      - name: symbol
+        tests:
+          - not_null
+      - name: trade_hour
+        tests:
+          - not_null
+      - name: gain_rank
+        tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              min_value: 1
+              inclusive: true
+      - name: movement_quartile
+        tests:
+          - not_null
+          - accepted_values:
+              values: [1, 2, 3, 4]
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: ['symbol', 'trade_hour']
+
+  - name: mart_volatility
+    description: Intraday high-low range per symbol per hour, as a volatility proxy.
+    columns:
+      - name: symbol
+        tests:
+          - not_null
+      - name: trade_hour
+        tests:
+          - not_null
+      - name: intraday_range_pct
+        tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              min_value: 0
+              inclusive: true   # zero movement in an hour is valid, negative is not
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: ['symbol', 'trade_hour']

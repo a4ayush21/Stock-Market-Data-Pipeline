@@ -1,0 +1,29 @@
+version: 2
+
+snapshots:
+  - name: dim_profiles
+    description: SCD2 history of symbol metadata (company name, industry, exchange, market cap tier).
+    columns:
+
+      - name: dbt_scd_id
+        tests:
+          - unique
+          - not_null
+
+      - name: symbol
+        tests:
+          - not_null
+
+      - name: dbt_valid_from
+        tests:
+          - not_null
+
+      - name: company_name
+        tests:
+          - not_null
+
+      - name: market_cap_tier
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['mega_cap', 'large_cap', 'mid_cap']
